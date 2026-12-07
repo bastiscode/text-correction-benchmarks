@@ -16,9 +16,10 @@ git clone https://github.com/ad-freiburg/text-correction-benchmarks
 cd text-correction-benchmarks && pip install .
 ```
 
-After installation you will have two commands available to you:
-- `tcb.evaluate` for evaluating model predictions on benchmarks
-- `tcb.baseline` for running baselines on benchmarks
+After installation you will have the `tcb` command available to you:
+- `tcb evaluate` for evaluating model predictions on benchmarks
+- `tcb baseline` for running baselines on benchmarks
+- `tcb download` for downloading the benchmarks
 
 To run the tests, install with `pip install ".[test]"` and run `pytest`.
 
@@ -55,18 +56,18 @@ Note that for some benchmarks we also provide versions other than [*test*](bench
 [*dev*](benchmarks/dev) or [*tuning*](benchmarks/tuning), which can be used to assess performance 
 of your method during developement. Final evaluations should always be done on the *test* split.
 
-To evaluate predictions on a benchmark using `tcb.evaluate`,
+To evaluate predictions on a benchmark using `tcb evaluate`,
 the following procedure is recommended:
 1. Run your model on `benchmarks/<split>/<task>/<benchmark>/corrupt.txt` 
 2. Save your predictions in the expected format for the benchmark under
    in `benchmarks/<split>/<task>/<benchmark>/predictions/<model_name>.txt`
-3. Evaluate your predictions on a benchmark using `tcb.evaluate`:
+3. Evaluate your predictions on a benchmark using `tcb evaluate`:
    ```bash
    # evaluate your predictions on the benchmark
-   tcb.evaluate -b benchmarks/<split>/<task>/<benchmark>
+   tcb evaluate -b benchmarks/<split>/<task>/<benchmark>
 
    # optionally sort by some metric and highlight the best predictions
-   tcb.evaluate -b benchmarks/<split>/<task>/<benchmark> --sort "<metric>" --highlight
+   tcb evaluate -b benchmarks/<split>/<task>/<benchmark> --sort "<metric>" --highlight
    ```
 
 You can also evaluate across multiple benchmarks like so:
@@ -75,14 +76,14 @@ You can also evaluate across multiple benchmarks like so:
 # otherwise you will get an error 
 
 # listing multiple benchmarks
-tcb.evaluate -b benchmarks/<split>/<task>/<benchmark1> \
+tcb evaluate -b benchmarks/<split>/<task>/<benchmark1> \
     benchmarks/<split>/<task>/<benchmark2> ... -m "<metric>"
 
 # using glob pattern
-tcb.evaluate -b benchmarks/<split>/<task>/<gl*ob_patte*rn> -m "<metric>"
+tcb evaluate -b benchmarks/<split>/<task>/<gl*ob_patte*rn> -m "<metric>"
 
 # you can highlight the best predictions per benchmark
-tcb.evaluate -b benchmarks/<split>/<task>/<gl*ob_patte*rn> -m "<metric>" --highlight
+tcb evaluate -b benchmarks/<split>/<task>/<gl*ob_patte*rn> -m "<metric>" --highlight
 ```
 
 Depending on the task the following metrics are calculated:
@@ -133,23 +134,23 @@ predict that a sequence contains a spelling error if it is changed by a spelling
 All spelling error correction baselines or prediction files
 can be used as underlying spelling correctors for this purpose.
 
-You can run a baseline using `tcb.baseline`:
+You can run a baseline using `tcb baseline`:
 ```bash
 # run baseline on stdin and output to stdout
-tcb.baseline <baseline_name>
+tcb baseline <baseline_name>
 
 # run baseline on file and output to stdout
-tcb.baseline <baseline_name> -f <input_file>
+tcb baseline <baseline_name> -f <input_file>
 
 # run baseline on file and write predictions to file
-tcb.baseline <baseline_name> -f <input_file> -o <output_file>
+tcb baseline <baseline_name> -f <input_file> -o <output_file>
 
 # some baselines require you to pass additional arguments,
 # you will get error messages if you dont
 # e.g. all dictionary based baselines like the out of dictionary baseline
 # for word-level spelling error detection need the path to a dictionary
 # as additional argument
-tcb.baseline sedw_ood -f <input_file> --dictionary <dictionary_file>
+tcb baseline sedw_ood -f <input_file> --dictionary <dictionary_file>
 ```
 
 Dictionaries can be found [here](dictionaries).

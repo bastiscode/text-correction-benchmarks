@@ -34,9 +34,7 @@ test = [
 ]
 
 [project.scripts]
-"tcb.download" = "text_correction_benchmarks.cli.download:main"
-"tcb.evaluate" = "text_correction_benchmarks.cli.evaluate:main"
-"tcb.baseline" = "text_correction_benchmarks.baselines:main"
+tcb = "text_correction_benchmarks.cli.main:main"
 
 [project.urls]
 Github = "https://github.com/ad-freiburg/text-correction-benchmarks"

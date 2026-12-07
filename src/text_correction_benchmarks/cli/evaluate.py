@@ -34,10 +34,7 @@ TASK_TO_NAME = {
 }
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        "Evaluation script for most common text correction tasks."
-    )
+def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "-b",
         "--benchmarks",
@@ -86,7 +83,6 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Require the predictions to have as many lines as the groundtruths, by default they can have fewer."
     )
-    return parser.parse_args()
 
 
 def load_text_file(path: str) -> list[str]:
@@ -405,11 +401,3 @@ def run(args: argparse.Namespace) -> None:
         )
 
     print(output_table)
-
-
-def main() -> None:
-    run(parse_args())
-
-
-if __name__ == "__main__":
-    main()

@@ -1,7 +1,8 @@
 import math
+import sys
 
 # bold yellow in terminals
-_HIGHLIGHT_START = "\x1b[1m\x1b[33m"
+_HIGHLIGHT_START = "\x1b[1;33m"
 _HIGHLIGHT_END = "\x1b[0m"
 
 
@@ -14,7 +15,7 @@ def generate_table(
 ) -> str:
     """
     Generates a markdown table with one or more header rows. Cells
-    (row, column) in highlight are highlighted for terminals.
+    (row, column) in highlight are highlighted if stdout is a terminal.
     """
     assert len(headers) > 0, "got no headers"
     assert len(set(len(header) for header in headers)) == 1, "all headers must have the same length"
@@ -24,7 +25,7 @@ def generate_table(
 
     if alignments is None:
         alignments = ["left"] + ["right"] * (header_length - 1)
-    if highlight is None:
+    if highlight is None or not sys.stdout.isatty():
         highlight = set()
     max_column_width = max(10, max_column_width)
 

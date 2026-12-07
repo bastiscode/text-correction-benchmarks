@@ -1,8 +1,10 @@
 import argparse
+import logging
 import os
+import shutil
 import tempfile
-
-from text_utils import api, logging
+import urllib.request
+import zipfile
 
 _BASE_URL = "https://ad-publications.informatik.uni-freiburg.de/" \
     "ACL_whitespace_correction_transformer_BHW_2023.materials"
@@ -31,7 +33,8 @@ def parse_args() -> argparse.Namespace:
 
 
 def download(args: argparse.Namespace):
-    logger = logging.get_logger("TEXT_CORRECTION_BENCHMARKS")
+    logging.basicConfig(format="%(asctime)s [%(name)s] [%(levelname)s] %(message)s", level=logging.INFO)
+    logger = logging.getLogger("TEXT_CORRECTION_BENCHMARKS")
     if os.path.exists(args.out):
         logger.error(f"output directory {args.out} already exists")
         return
@@ -41,19 +44,15 @@ def download(args: argparse.Namespace):
     else:
         url = _BENCHMARK_WITH_PREDICTIONS_URL
 
-    with tempfile.TemporaryDirectory() as tmpdir:
-        benchmark_dir = api.download_zip(
-            "text correction benchmarks",
-            url,
-            tmpdir,
-            args.out,
-            ".",
-            False,
-            logger
-        )
+    logger.info(f"downloading text correction benchmarks from {url}")
+    with tempfile.TemporaryFile() as tmp_file:
+        with urllib.request.urlopen(url) as response:
+            shutil.copyfileobj(response, tmp_file)
+        with zipfile.ZipFile(tmp_file) as zip_file:
+            zip_file.extractall(args.out)
 
     logger.info(
-        f"downloaded and extracted text correction benchmarks to {benchmark_dir}"
+        f"downloaded and extracted text correction benchmarks to {args.out}"
     )
 
 

@@ -2,8 +2,8 @@ import os
 from collections.abc import Iterable
 from typing import Any
 
+from text_correction_benchmarks import text
 from text_correction_benchmarks.baselines import Baseline
-from text_utils import text
 
 from openai import OpenAI, OpenAIError, RateLimitError
 

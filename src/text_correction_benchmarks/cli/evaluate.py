@@ -1,9 +1,8 @@
 import argparse
 import os
 
-from text_utils import metrics as M
-from text_utils.io import load_text_file
-from text_utils.api import table
+from text_correction_benchmarks import metrics as M
+from text_correction_benchmarks.table import generate_table
 
 
 def parse_args() -> argparse.Namespace:
@@ -61,6 +60,11 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def load_text_file(path: str) -> List[str]:
+    with open(path, "r", encoding="utf8") as inf:
+        return [line.strip() for line in inf]
+
+
 def evaluate(
     corrupted_file: str,
     groundtruth_file: str,
@@ -99,6 +103,8 @@ def evaluate(
     ]
 
     outputs = []
+    # counts for the f1 scores, shared by the micro and sequence-averaged variants
+    counts = None
 
     for metric in metrics:
         metric_name = _METRIC_TO_NAME[metric]
@@ -148,21 +154,15 @@ def evaluate(
             outputs.append((mned, f"{mned:.4f}", mned))
 
         elif metric == "sec_f1_micro" or metric == "sec_f1_seq":
-            (f1, _, _), _ = M.spelling_correction_f1(
-                corrupted,
-                predictions,
-                groundtruths,
-                sequence_averaged=metric == "sec_f1_seq"
-            )
+            if counts is None:
+                counts = M.spelling_correction_counts(corrupted, predictions, groundtruths)
+            f1, _, _ = M.f1_from_counts(counts, sequence_averaged=metric == "sec_f1_seq")
             outputs.append((metric_name, f"{f1 * 100:.2f}", f1))
 
         elif metric == "wsc_f1_micro" or metric == "wsc_f1_seq":
-            (f1, _, _), _ = M.whitespace_correction_f1(
-                corrupted,
-                predictions,
-                groundtruths,
-                sequence_averaged=metric == "wsc_f1_seq"
-            )
+            if counts is None:
+                counts = M.whitespace_correction_counts(corrupted, predictions, groundtruths)
+            f1, _, _ = M.f1_from_counts(counts, sequence_averaged=metric == "wsc_f1_seq")
             outputs.append((metric_name, f"{f1 * 100:.2f}", f1))
 
         else:
@@ -354,15 +354,13 @@ def run(args: argparse.Namespace) -> None:
         else:
             highlight = None
 
-        output_table = table.generate_table(
+        output_table = generate_table(
             headers=[
                 [task_name] + [""] * len(metric_names),
                 [benchmark_name] + metric_names
             ],
             data=data,
             highlight=highlight,
-            highlight_type="terminal",
-            highlight_color="yellow",
             alignments=["left"] + ["right"] * len(metric_names)
         )
 
@@ -407,7 +405,7 @@ def run(args: argparse.Namespace) -> None:
         else:
             highlight = None
 
-        output_table = table.generate_table(
+        output_table = generate_table(
             headers=[
                 [task_name] + [""] * len(benchmarks),
                 metric_names + [
@@ -417,8 +415,6 @@ def run(args: argparse.Namespace) -> None:
             ],
             data=data,
             highlight=highlight,
-            highlight_type="terminal",
-            highlight_color="yellow",
             alignments=["left"] + ["right"] * len(benchmark_evaluations)
         )
 

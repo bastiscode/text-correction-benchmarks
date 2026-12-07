@@ -1,8 +1,8 @@
 from collections.abc import Iterable
 from typing import Any
 
-from text_utils import dictionary as dct
 from text_correction_benchmarks.baselines import Baseline
+from text_correction_benchmarks.dictionary import Dictionary
 
 
 class Dummy(Baseline):
@@ -17,7 +17,7 @@ class Dummy(Baseline):
 
 class OutOfDictionary(Baseline):
     def __init__(self, dictionary: str):
-        self.d = dct.Dictionary.load(dictionary)
+        self.d = Dictionary.load(dictionary)
 
     def run(self, sequences: Iterable[str], **_: Any) -> Iterable[str]:
         for s in sequences:

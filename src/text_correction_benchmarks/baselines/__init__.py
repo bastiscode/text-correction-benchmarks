@@ -3,7 +3,7 @@ import sys
 from collections.abc import Iterable
 from typing import Any
 
-from text_utils import text, unicode
+from text_correction_benchmarks import text
 
 
 class Baselines:
@@ -150,7 +150,7 @@ def prepare(
     for s in sequences:
         s = text.clean(s)
         if normalization is not None:
-            s = unicode.normalize(s, normalization)
+            s = text.normalize(s, normalization)
         yield s
 
 

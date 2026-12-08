@@ -60,7 +60,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def load_text_file(path: str) -> List[str]:
+def load_text_file(path: str) -> list[str]:
     with open(path, "r", encoding="utf8") as inf:
         return [line.strip() for line in inf]
 

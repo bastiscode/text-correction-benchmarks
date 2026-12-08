@@ -155,7 +155,3 @@ Dictionaries can be found [here](dictionaries).
 Predictions of the baselines and other models from the literature 
 can be found in a subdirectory `predictions` in each benchmark,
 see e.g. [here](benchmarks/test/wsc/arXiv.OCR/predictions).
-
----
-
-This repository is backed by the [text-correction-utils](https://github.com/bastiscode/text-correction-utils) package.

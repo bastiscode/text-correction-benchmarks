@@ -14,6 +14,9 @@ or
 ```
 git clone https://github.com/ad-freiburg/text-correction-benchmarks
 cd text-correction-benchmarks && pip install .
+
+# or with the tested versions of all dependencies
+pip install -c constraints.txt .
 ```
 
 After installation you will have the `tcb` command available to you:
@@ -158,3 +161,21 @@ Dictionaries can be found [here](dictionaries).
 Predictions of the baselines and other models from the literature 
 can be found in a subdirectory `predictions` in each benchmark,
 see e.g. [here](benchmarks/test/wsc/arXiv.OCR/predictions).
+
+### Docker
+
+You can also use the `tcb` command with docker. Build the image using
+
+`docker build -t text-correction-benchmarks .`
+
+The image does not contain the benchmarks, mount them into the container instead:
+
+```bash
+# evaluate predictions on a benchmark
+docker run -v $(pwd)/benchmarks:/benchmarks text-correction-benchmarks \
+  evaluate -b /benchmarks/<split>/<task>/<benchmark>
+
+# run a baseline, the dictionaries are at /tcb/dictionaries in the image
+docker run -v $(pwd)/benchmarks:/benchmarks text-correction-benchmarks \
+  baseline sedw_ood -f /benchmarks/<split>/<task>/<benchmark>/corrupt.txt --dictionary /tcb/dictionaries/en_100k.txt
+```

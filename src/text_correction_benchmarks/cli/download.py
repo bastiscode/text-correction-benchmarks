@@ -12,11 +12,7 @@ BENCHMARK_WITH_PREDICTIONS_URL = f"{BASE_URL}/benchmarks_with_predictions.zip"
 BENCHMARK_URL = f"{BASE_URL}/benchmarks.zip"
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        "Benchmark downloader",
-        "Downloads and extracts text correction benchmarks"
-    )
+def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "-o",
         "--out",
@@ -29,10 +25,9 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Do not download predictions, but just the benchmarks"
     )
-    return parser.parse_args()
 
 
-def download(args: argparse.Namespace) -> None:
+def run(args: argparse.Namespace) -> None:
     logging.basicConfig(format="%(asctime)s [%(name)s] [%(levelname)s] %(message)s", level=logging.INFO)
     logger = logging.getLogger("TEXT_CORRECTION_BENCHMARKS")
     if os.path.exists(args.out):
@@ -54,11 +49,3 @@ def download(args: argparse.Namespace) -> None:
     logger.info(
         f"downloaded and extracted text correction benchmarks to {args.out}"
     )
-
-
-def main() -> None:
-    download(parse_args())
-
-
-if __name__ == "__main__":
-    main()

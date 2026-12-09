@@ -3,90 +3,55 @@ import unicodedata
 
 import regex
 
-# characters with the Unicode White_Space property, str.isspace() would
+# characters with the unicode White_Space property, str.isspace() would
 # additionally treat the separators \x1c-\x1f as whitespace
 WHITESPACE = (
-    "\t\n\x0b\x0c\r \x85\xa0 "
+    "\t\n\x0b\x0c\r \x85\xa0\u1680"
     + "".join(chr(c) for c in range(0x2000, 0x200B))
-    + "    　"
+    + "\u2028\u2029\u202f\u205f\u3000"
 )
-_WHITESPACE_SET = frozenset(WHITESPACE)
-_ASCII_WHITESPACE = re.compile(r"[\t\n\x0b\x0c\r ]+")
-_GRAPHEME = regex.compile(r"\X")
+WHITESPACE_SET = frozenset(WHITESPACE)
+ASCII_WORD = re.compile(r"[^\t\n\x0b\x0c\r ]+")
+GRAPHEME = regex.compile(r"\X")
+NORMALIZATIONS = {"NFC", "NFD", "NFKC", "NFKD"}
 
 
+# extended grapheme clusters of a string
 def graphemes(s: str) -> list[str]:
-    """
-    Splits a string into extended grapheme clusters.
-    """
-    # in ascii text every character is its own grapheme cluster,
-    # except for \r\n which is a single cluster
+    # in ascii text every character is its own grapheme cluster, except for \r\n
     if s.isascii() and "\r\n" not in s:
         return list(s)
-    return _GRAPHEME.findall(s)
+    return GRAPHEME.findall(s)
 
 
 def is_whitespace(g: str) -> bool:
-    return all(c in _WHITESPACE_SET for c in g)
+    return WHITESPACE_SET.issuperset(g)
 
 
+# removes leading and trailing whitespace and replaces all other whitespace runs with a single space
 def clean(s: str) -> str:
-    """
-    Removes leading and trailing whitespace and replaces
-    all other whitespace runs with a single space.
-    """
     if s.isascii():
-        return " ".join(part for part in _ASCII_WHITESPACE.split(s) if part)
+        return " ".join(ASCII_WORD.findall(s))
 
     output = []
     last_was_whitespace = False
     for g in graphemes(s):
-        if is_whitespace(g):
+        stripped = g.strip(WHITESPACE)
+        if not stripped:
             last_was_whitespace = True
             continue
-        elif last_was_whitespace and output:
+        if last_was_whitespace and output:
             output.append(" ")
         last_was_whitespace = False
-        output.append(g.strip(WHITESPACE))
+        output.append(stripped)
     return "".join(output)
 
 
+# applies the unicode normalization to every grapheme cluster individually
 def normalize(s: str, form: str = "NFKC") -> str:
-    """
-    Applies the given unicode normalization (NFC, NFD, NFKC or NFKD)
-    to every grapheme cluster individually.
-    """
     form = form.upper()
-    if form not in {"NFC", "NFD", "NFKC", "NFKD"}:
+    if form not in NORMALIZATIONS:
         raise ValueError(f"unknown normalization {form}")
     if s.isascii():
         return s
     return "".join(unicodedata.normalize(form, g) for g in graphemes(s))
-
-
-def whitespace_operations(from_str: str, to_str: str) -> list[int]:
-    """
-    Returns the whitespace operations (0 = keep, 1 = insert, 2 = delete)
-    that turn from_str into to_str. Both strings must be cleaned.
-    """
-    from_chars = graphemes(from_str)
-    to_chars = graphemes(to_str)
-    ops = []
-    to_idx = 0
-    for from_char in from_chars:
-        to_char = to_chars[to_idx] if to_idx < len(to_chars) else None
-        if to_char is not None and from_char == to_char:
-            ops.append(0)
-            to_idx += 1
-        elif to_char is not None and is_whitespace(to_char):
-            ops.append(1)
-            to_idx += 2
-        elif is_whitespace(from_char):
-            ops.append(2)
-        else:
-            raise ValueError(
-                "inputs must only differ in whitespace and must not contain multiple "
-                "consecutive, leading or trailing whitespaces, clean them first:\n"
-                f"from: \"{from_str}\"\nto  : \"{to_str}\""
-            )
-    return ops

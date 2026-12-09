@@ -6,10 +6,10 @@ import tempfile
 import urllib.request
 import zipfile
 
-_BASE_URL = "https://ad-publications.informatik.uni-freiburg.de/" \
+BASE_URL = "https://ad-publications.informatik.uni-freiburg.de/" \
     "ACL_whitespace_correction_transformer_BHW_2023.materials"
-_BENCHMARK_WITH_PREDICTIONS_URL = f"{_BASE_URL}/benchmarks_with_predictions.zip"
-_BENCHMARK_URL = f"{_BASE_URL}/benchmarks.zip"
+BENCHMARK_WITH_PREDICTIONS_URL = f"{BASE_URL}/benchmarks_with_predictions.zip"
+BENCHMARK_URL = f"{BASE_URL}/benchmarks.zip"
 
 
 def parse_args() -> argparse.Namespace:
@@ -32,7 +32,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def download(args: argparse.Namespace):
+def download(args: argparse.Namespace) -> None:
     logging.basicConfig(format="%(asctime)s [%(name)s] [%(levelname)s] %(message)s", level=logging.INFO)
     logger = logging.getLogger("TEXT_CORRECTION_BENCHMARKS")
     if os.path.exists(args.out):
@@ -40,9 +40,9 @@ def download(args: argparse.Namespace):
         return
 
     if args.no_predictions:
-        url = _BENCHMARK_URL
+        url = BENCHMARK_URL
     else:
-        url = _BENCHMARK_WITH_PREDICTIONS_URL
+        url = BENCHMARK_WITH_PREDICTIONS_URL
 
     logger.info(f"downloading text correction benchmarks from {url}")
     with tempfile.TemporaryFile() as tmp_file:
@@ -56,7 +56,7 @@ def download(args: argparse.Namespace):
     )
 
 
-def main():
+def main() -> None:
     download(parse_args())
 
 

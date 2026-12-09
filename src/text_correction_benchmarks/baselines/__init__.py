@@ -7,17 +7,17 @@ from text_correction_benchmarks import text
 
 
 class Baselines:
-    # Sequence-level spelling error detection
+    # sequence-level spelling error detection
     SEDS_DUMMY = "seds_dummy"
     SEDS_OOD = "seds_ood"
     SEDS_FROM_SEC = "seds_from_sec"
 
-    # Word-level spelling error detection
+    # word-level spelling error detection
     SEDW_DUMMY = "sedw_dummy"
     SEDW_OOD = "sedw_ood"
     SEDW_FROM_SEC = "sedw_from_sec"
 
-    # Spelling error correction
+    # spelling error correction
     SEC_DUMMY = "sec_dummy"
     # not deep learning based
     SEC_CTD = "sec_ctd"
@@ -28,12 +28,11 @@ class Baselines:
     # deep learning based
     SEC_NEUSPELL_BERT = "sec_neuspell_bert"
 
-    # Whitespace correction
+    # whitespace correction
     WSC_DUMMY = "wsc_dummy"
     WSC_WORDSEGMENT = "wsc_wordsegment"
 
-    # Genral models able to do all tasks (usually
-    # language models)
+    # general models able to do all tasks, usually language models
     CHAT_GPT = "chat_gpt"
 
 
@@ -41,7 +40,7 @@ class Baseline:
     def __init__(self, seed: int | None = None):
         self.seed = seed
 
-    def run(self, sequences: Iterable[str], **kwargs: Any) -> Iterable[str]:
+    def run(self, sequences: Iterable[str], **_: Any) -> Iterable[str]:
         raise NotImplementedError
 
     @property
@@ -56,7 +55,7 @@ def get_baseline(baseline: str, **kwargs: Any) -> Baseline:
     elif baseline == Baselines.SEDS_OOD:
         from text_correction_benchmarks.baselines.seds import OutOfDictionary
         dictionary = kwargs.get("dictionary", None)
-        assert dictionary is not None, "dictionary is required for the seds out of dictionary baseline"
+        assert dictionary is not None, "expected a dictionary for the seds out of dictionary baseline"
         return OutOfDictionary(kwargs["dictionary"])
     elif baseline == Baselines.SEDW_DUMMY:
         from text_correction_benchmarks.baselines.sedw import Dummy
@@ -64,7 +63,7 @@ def get_baseline(baseline: str, **kwargs: Any) -> Baseline:
     elif baseline == Baselines.SEDW_OOD:
         from text_correction_benchmarks.baselines.sedw import OutOfDictionary
         dictionary = kwargs.get("dictionary", None)
-        assert dictionary is not None, "dictionary is required for the sedw out of dictionary baseline"
+        assert dictionary is not None, "expected a dictionary for the sedw out of dictionary baseline"
         return OutOfDictionary(kwargs["dictionary"])
     elif baseline == Baselines.SEC_DUMMY:
         from text_correction_benchmarks.baselines.sec import Dummy
@@ -77,8 +76,7 @@ def get_baseline(baseline: str, **kwargs: Any) -> Baseline:
         return Wordsegment()
     elif baseline == Baselines.CHAT_GPT:
         from text_correction_benchmarks.baselines.general import ChatGPT
-        assert kwargs["task"] is not None, \
-            "task must be specified for the chat gpt baseline"
+        assert kwargs["task"] is not None, "expected a task for the ChatGPT baseline"
         return ChatGPT(task=kwargs["task"])
     else:
         raise ValueError(f"unknown baseline {baseline}")
@@ -143,10 +141,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def prepare(
-    sequences: Iterable[str],
-    normalization: str | None = None
-) -> Iterable[str]:
+def prepare(sequences: Iterable[str], normalization: str | None = None) -> Iterable[str]:
     for s in sequences:
         s = text.clean(s)
         if normalization is not None:
@@ -154,13 +149,12 @@ def prepare(
         yield s
 
 
-def run(args: argparse.Namespace):
-    # prepare baseline and input
+def run(args: argparse.Namespace) -> None:
     baseline = get_baseline(**vars(args))
     if args.text is not None:
         sequences = [args.text]
     elif args.file is not None:
-        sequences = open(args.file, "r", encoding="utf8")
+        sequences = open(args.file, encoding="utf8")
     else:
         sequences = sys.stdin
 
@@ -169,19 +163,17 @@ def run(args: argparse.Namespace):
     else:
         of = None
 
-    # run the baseline
     for s in baseline.run(prepare(sequences, args.normalization)):
         if of is not None:
             of.write(f"{s}\n")
         else:
             print(s)
 
-    # properly close the opened files
     if of is not None:
         of.close()
     if args.file is not None:
         sequences.close()
 
 
-def main():
+def main() -> None:
     run(parse_args())

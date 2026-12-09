@@ -29,6 +29,9 @@ baselines = [
     "jamspell",
     "wordsegment"
 ]
+test = [
+    "pytest"
+]
 
 [project.scripts]
 "tcb.download" = "text_correction_benchmarks.cli.download:main"

@@ -5,15 +5,12 @@ class Dictionary:
     def __init__(self, counts: dict[str, int]):
         self.counts = counts
 
+    # loads a file with a word and its count, separated by a tab, on every line
     @classmethod
     def load(cls, path: str) -> "Dictionary":
-        """
-        Loads a dictionary from a file with a word and its count,
-        separated by a tab, on every line.
-        """
         counts = {}
-        with open(path, "r", encoding="utf8") as inf:
-            for idx, line in enumerate(inf):
+        with open(path, encoding="utf8") as inf:
+            for idx, line in enumerate(inf, 1):
                 splits = line.strip().split("\t")
                 if len(splits) != 2:
                     raise ValueError(

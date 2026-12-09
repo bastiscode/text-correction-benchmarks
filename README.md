@@ -20,6 +20,8 @@ After installation you will have two commands available to you:
 - `tcb.evaluate` for evaluating model predictions on benchmarks
 - `tcb.baseline` for running baselines on benchmarks
 
+To run the tests, install with `pip install ".[test]"` and run `pytest`.
+
 ### Usage
 
 This repository contains [benchmarks](benchmarks) for text correction tasks such as

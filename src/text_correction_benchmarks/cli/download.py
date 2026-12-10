@@ -2,6 +2,7 @@ import argparse
 import logging
 import os
 import shutil
+import sys
 import tempfile
 import urllib.request
 import zipfile
@@ -31,7 +32,7 @@ def run(args: argparse.Namespace) -> None:
     logger = logging.getLogger("TEXT_CORRECTION_BENCHMARKS")
     if os.path.exists(args.out):
         logger.error(f"output directory {args.out} already exists")
-        return
+        sys.exit(1)
 
     if args.no_predictions:
         url = BENCHMARK_URL

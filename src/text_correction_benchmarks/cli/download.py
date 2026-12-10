@@ -6,8 +6,7 @@ import tempfile
 import urllib.request
 import zipfile
 
-BASE_URL = "https://ad-publications.informatik.uni-freiburg.de/" \
-    "ACL_whitespace_correction_transformer_BHW_2023.materials"
+BASE_URL = "https://ad-publications.informatik.uni-freiburg.de/text-correction"
 BENCHMARK_WITH_PREDICTIONS_URL = f"{BASE_URL}/benchmarks_with_predictions.zip"
 BENCHMARK_URL = f"{BASE_URL}/benchmarks.zip"
 

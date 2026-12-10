@@ -40,6 +40,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         "--benchmarks",
         type=str,
         nargs="+",
+        required=True,
         help="Paths to the benchmark directories containing input and groundtruth files."
     )
     parser.add_argument(
@@ -250,10 +251,7 @@ def run(args: argparse.Namespace) -> None:
         if args.files is not None:
             predictions = args.files
         elif args.dir is not None:
-            predictions = [
-                os.path.join(args.dir, file)
-                for file in os.listdir(args.dir)
-            ]
+            predictions = list_dir(args.dir)
         else:
             prediction_dir = os.path.join(benchmark, "predictions")
             assert os.path.exists(prediction_dir) and os.path.isdir(prediction_dir), \

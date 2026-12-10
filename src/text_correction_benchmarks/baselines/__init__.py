@@ -6,23 +6,13 @@ class Baselines:
     # sequence-level spelling error detection
     SEDS_DUMMY = "seds_dummy"
     SEDS_OOD = "seds_ood"
-    SEDS_FROM_SEC = "seds_from_sec"
 
     # word-level spelling error detection
     SEDW_DUMMY = "sedw_dummy"
     SEDW_OOD = "sedw_ood"
-    SEDW_FROM_SEC = "sedw_from_sec"
 
     # spelling error correction
     SEC_DUMMY = "sec_dummy"
-    # not deep learning based
-    SEC_CTD = "sec_ctd"
-    SEC_JAMSPELL = "sec_jamspell"
-    SEC_HUNSPELL = "sec_hunspell"
-    SEC_ASPELL = "sec_aspell"
-    SEC_NORVIG = "sec_norvig"
-    # deep learning based
-    SEC_NEUSPELL_BERT = "sec_neuspell_bert"
 
     # whitespace correction
     WSC_DUMMY = "wsc_dummy"

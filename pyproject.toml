@@ -26,7 +26,6 @@ dependencies = [
 
 [project.optional-dependencies]
 baselines = [
-    "jamspell",
     "wordsegment"
 ]
 test = [

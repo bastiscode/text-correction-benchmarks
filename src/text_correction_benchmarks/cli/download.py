@@ -29,9 +29,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 def run(args: argparse.Namespace) -> None:
     logging.basicConfig(format="%(asctime)s [%(name)s] [%(levelname)s] %(message)s", level=logging.INFO)
     logger = logging.getLogger("TEXT_CORRECTION_BENCHMARKS")
-    if os.path.exists(args.out):
-        logger.error(f"output directory {args.out} already exists")
-        return
+    assert not os.path.exists(args.out), f"expected the output directory {args.out} to not exist"
 
     if args.no_predictions:
         url = BENCHMARK_URL

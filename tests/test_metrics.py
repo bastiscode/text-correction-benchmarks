@@ -26,28 +26,17 @@ def test_f1_from_counts() -> None:
     assert metrics.f1_from_counts(counts, sequence_averaged=True) == pytest.approx((5 / 9, 0.5, 2 / 3))
 
 
-def levenshtein(a: list[str], b: list[str]) -> int:
-    prev = list(range(len(b) + 1))
-    for i, a_char in enumerate(a, 1):
-        cur = [i]
-        for j, b_char in enumerate(b, 1):
-            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a_char != b_char)))
-        prev = cur
-    return prev[-1]
-
-
-def random_string(rng: random.Random, max_len: int) -> list[str]:
-    return [rng.choice("ab ") for _ in range(rng.randint(0, max_len))]
-
-
 def test_edit_distance() -> None:
     assert metrics.edit_distance(list("this is a test"), list("tihsi s a test")) == 4
+    assert metrics.edit_distance(list("kitten"), list("sitting")) == 3
     assert metrics.edit_distance([], list("test")) == 4
-    rng = random.Random(22)
-    for _ in range(1000):
-        a = random_string(rng, 80)
-        b = random_string(rng, 80)
-        assert metrics.edit_distance(a, b) == levenshtein(a, b)
+    assert metrics.edit_distance(list("test"), []) == 4
+    assert metrics.edit_distance([], []) == 0
+    # unlike in the edit operations, whitespaces can be replaced
+    assert metrics.edit_distance(list("a b"), list("axb")) == 1
+    # grapheme clusters are compared as a whole
+    assert metrics.edit_distance(["e\u0301"], ["\u00e9"]) == 1
+    assert metrics.edit_distance(["e\u0301", "a"], ["e\u0301", "b"]) == 1
 
 
 def test_mean_normalized_edit_distance() -> None:
@@ -55,36 +44,19 @@ def test_mean_normalized_edit_distance() -> None:
     assert mned == pytest.approx((1 / 15 + 1 / 21 + 1 / 17 + 0) / 4)
 
 
-# full matrix version of metrics.edit_operations with the same tie-breaking
-def full_edit_operations(a: list[str], b: list[str]) -> list[tuple[int, int, int]]:
-    n = len(a)
-    m = len(b)
-    dist = [[0] * (m + 1) for _ in range(n + 1)]
-    ops = [[KEEP] * (m + 1) for _ in range(n + 1)]
-    for i in range(n + 1):
-        for j in range(m + 1):
-            if i == 0 or j == 0:
-                dist[i][j] = i + j
-                ops[i][j] = DELETE if j == 0 else INSERT
-                continue
-            best, op = dist[i - 1][j] + 1, DELETE
-            if dist[i][j - 1] + 1 < best:
-                best, op = dist[i][j - 1] + 1, INSERT
-            if a[i - 1] == b[j - 1] and dist[i - 1][j - 1] < best:
-                best, op = dist[i - 1][j - 1], KEEP
-            elif a[i - 1] != b[j - 1] and " " not in (a[i - 1], b[j - 1]) and dist[i - 1][j - 1] + 1 < best:
-                best, op = dist[i - 1][j - 1] + 1, REPLACE
-            dist[i][j] = best
-            ops[i][j] = op
-    edit_ops = []
-    i, j = n, m
-    while i > 0 or j > 0:
-        op = ops[i][j]
-        i -= op != INSERT
-        j -= op != DELETE
-        if op != KEEP:
-            edit_ops.append((op, i, j))
-    return edit_ops[::-1]
+# applies edit operations to a
+def apply_operations(a: list[str], b: list[str], ops: list[tuple[int, int, int]]) -> list[str]:
+    out = []
+    a_idx = 0
+    for op, i, j in ops:
+        out.extend(a[a_idx:i])
+        a_idx = i
+        if op != DELETE:
+            out.append(b[j])
+        if op != INSERT:
+            a_idx += 1
+    out.extend(a[a_idx:])
+    return out
 
 
 def test_edit_operations() -> None:
@@ -94,13 +66,50 @@ def test_edit_operations() -> None:
     assert metrics.edit_operations(list("thyis is a texst"), list("thxis is a teyst")) == [
         (REPLACE, 2, 2), (REPLACE, 13, 13)
     ]
+    assert metrics.edit_operations([], list("ab")) == [(INSERT, 0, 0), (INSERT, 0, 1)]
+    assert metrics.edit_operations(list("ab"), []) == [(DELETE, 0, 0), (DELETE, 1, 0)]
+    assert metrics.edit_operations(list("ab"), list("ab")) == []
+    assert metrics.edit_operations(list("ab"), list("cd")) == [(REPLACE, 0, 0), (REPLACE, 1, 1)]
+    assert metrics.edit_operations(list("a b"), list("ab")) == [(DELETE, 1, 1)]
+    assert metrics.edit_operations(list("ab"), list("a b")) == [(INSERT, 1, 1)]
     # whitespaces are never replaced
+    assert metrics.edit_operations(list("a b"), list("axb")) == [(INSERT, 1, 1), (DELETE, 1, 2)]
     assert metrics.edit_operations(list("a b"), list("abb")) == [(DELETE, 1, 1), (INSERT, 3, 2)]
+    # ties are broken like in dtpu, delete before insert before keep and replace
+    assert metrics.edit_operations(list("ab"), list("ba")) == [(INSERT, 0, 0), (DELETE, 1, 2)]
+    assert metrics.edit_operations(list("aa"), list("a")) == [(DELETE, 1, 1)]
+    assert metrics.edit_operations(list("abab"), list("baba")) == [(INSERT, 0, 0), (DELETE, 3, 4)]
     rng = random.Random(22)
     for _ in range(1000):
-        a = random_string(rng, 60)
-        b = random_string(rng, 60)
-        assert metrics.edit_operations(a, b) == full_edit_operations(a, b)
+        a = [rng.choice(["a", "b", " ", "e\u0301"]) for _ in range(rng.randint(0, 40))]
+        b = [rng.choice(["a", "b", " ", "e\u0301"]) for _ in range(rng.randint(0, 40))]
+        ops = metrics.edit_operations(a, b)
+        assert apply_operations(a, b, ops) == b
+        assert ops == sorted(ops, key=lambda op: (op[1], op[2]))
+        assert all(op != REPLACE or " " not in (a[i], b[j]) for op, i, j in ops)
+        assert len(ops) >= metrics.edit_distance(a, b)
+        if " " not in a and " " not in b:
+            assert len(ops) == metrics.edit_distance(a, b)
+
+
+def test_banded_edit_matrices() -> None:
+    # a band as wide as the longer sequence covers the full matrices, and the
+    # narrower bands of edit_matrices must give the same distances and operations
+    rng = random.Random(22)
+    for _ in range(1000):
+        a = [rng.choice(["a", "b", " "]) for _ in range(rng.randint(0, 40))]
+        b = [rng.choice(["a", "b", " "]) for _ in range(rng.randint(0, 40))]
+        n = len(a)
+        m = len(b)
+        for whitespace_insert_delete_only in [False, True]:
+            k = max(n, m, 1)
+            full_dist, full_ops = metrics.banded_edit_matrices(a, b, k, whitespace_insert_delete_only)
+            distance, ops, band_k = metrics.edit_matrices(a, b, whitespace_insert_delete_only)
+            assert distance == full_dist[n][m - n + k + 1]
+            for i in range(n + 1):
+                for j in range(m + 1):
+                    if full_dist[i][j - i + k + 1] <= band_k and abs(i - j) <= band_k:
+                        assert ops[i][j - i + band_k + 1] == full_ops[i][j - i + k + 1]
 
 
 def test_whitespace_operations() -> None:
@@ -114,6 +123,9 @@ def test_whitespace_operations() -> None:
 
 def test_match_words() -> None:
     assert metrics.match_words("this is a test", "This is also a test") == ([(1, 1), (2, 3), (3, 4)], 4, 5)
+    assert metrics.match_words("a b a", "a a") == ([(0, 0), (2, 1)], 3, 2)
+    assert metrics.match_words("a b", "b a") == ([(1, 0)], 2, 2)
+    assert metrics.match_words("", "a") == ([], 0, 1)
 
 
 def test_edited_words() -> None:

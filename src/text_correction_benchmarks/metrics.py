@@ -54,36 +54,74 @@ def f1_from_counts(counts: list[Counts], sequence_averaged: bool) -> F1:
     return sum(s[0] for s in scores) / num, sum(s[1] for s in scores) / num, sum(s[2] for s in scores) / num
 
 
-# levenshtein distance with the bit-parallel algorithm of Myers (1999)
-def edit_distance(a: list[str], b: list[str]) -> int:
-    if len(a) < len(b):
-        a, b = b, a
+# distance and operation matrices of an alignment of a and b like in dtpu, but only with
+# the cells (i, j) where j is at most k away from i; on ties delete wins over insert and
+# insert over keep and replace
+def banded_edit_matrices(
+    a: list[str], b: list[str], k: int, whitespace_insert_delete_only: bool
+) -> tuple[list[list[int]], list[list[int]]]:
+    n = len(a)
     m = len(b)
-    if m == 0:
-        return len(a)
-    peq: dict[str, int] = {}
-    for i, c in enumerate(b):
-        peq[c] = peq.get(c, 0) | (1 << i)
-    full = (1 << m) - 1
-    last = 1 << (m - 1)
-    pv = full
-    mv = 0
-    score = m
-    for c in a:
-        eq = peq.get(c, 0)
-        xv = eq | mv
-        xh = (((eq & pv) + pv) ^ pv) | eq
-        ph = (mv | ~(xh | pv)) & full
-        mh = pv & xh
-        if ph & last:
-            score += 1
-        elif mh & last:
-            score -= 1
-        ph = ((ph << 1) | 1) & full
-        mh = (mh << 1) & full
-        pv = (mh | ~(xv | ph)) & full
-        mv = ph & xv
-    return score
+    # row i holds cell (i, j) at index j - i + k + 1, and one more cell on both sides
+    # of the band that keeps this distance, so it is never chosen
+    inf = n + m + 1
+    dist = [[inf] * (2 * k + 3) for _ in range(n + 1)]
+    ops = [[KEEP] * (2 * k + 3) for _ in range(n + 1)]
+    for j in range(min(m, k) + 1):
+        dist[0][j + k + 1] = j
+        ops[0][j + k + 1] = INSERT
+    a_ws = [whitespace_insert_delete_only and text.is_whitespace(c) for c in a]
+    b_ws = [whitespace_insert_delete_only and text.is_whitespace(c) for c in b]
+    for i in range(1, n + 1):
+        prev = dist[i - 1]
+        cur = dist[i]
+        if i <= k:
+            cur[k + 1 - i] = i
+            ops[i][k + 1 - i] = DELETE
+        for j in range(max(1, i - k), min(m, i + k) + 1):
+            # cell (i, j) is at idx in row i, (i - 1, j) at idx + 1 and (i - 1, j - 1)
+            # at idx in row i - 1, and (i, j - 1) at idx - 1 in row i
+            idx = j - i + k + 1
+            best = prev[idx + 1] + 1
+            op = DELETE
+            if cur[idx - 1] + 1 < best:
+                best = cur[idx - 1] + 1
+                op = INSERT
+            if a[i - 1] == b[j - 1]:
+                if prev[idx] < best:
+                    best = prev[idx]
+                    op = KEEP
+            elif not a_ws[i - 1] and not b_ws[j - 1]:
+                if prev[idx] + 1 < best:
+                    best = prev[idx] + 1
+                    op = REPLACE
+            cur[idx] = best
+            ops[i][idx] = op
+    return dist, ops
+
+
+# distance and operations (in rows as above) of an alignment of a and b, and the band width k;
+# every path to a cell with distance at most k stays in the band, so if the distance of a
+# and b is at most k, the band gives the same alignment as the full matrices
+def edit_matrices(
+    a: list[str], b: list[str], whitespace_insert_delete_only: bool
+) -> tuple[int, list[list[int]], int]:
+    n = len(a)
+    m = len(b)
+    # the distance is at least the length difference
+    k = max(1, abs(n - m))
+    while True:
+        dist, ops = banded_edit_matrices(a, b, k, whitespace_insert_delete_only)
+        distance = dist[n][m - n + k + 1]
+        if distance <= k:
+            return distance, ops, k
+        k *= 2
+
+
+# levenshtein distance between a and b
+def edit_distance(a: list[str], b: list[str]) -> int:
+    distance, _, _ = edit_matrices(a, b, whitespace_insert_delete_only=False)
+    return distance
 
 
 # mean edit distance between the cleaned and normalized sequences and
@@ -98,65 +136,15 @@ def mean_normalized_edit_distance(sequences: list[str], targets: list[str]) -> f
     return total / max(1, len(sequences))
 
 
-# edit_operations restricted to the cells with |i - j| <= k, None if the
-# distance is larger than k; cells with distance <= k are exact in the band
-def banded_edit_operations(a: list[str], b: list[str], k: int) -> list[tuple[int, int, int]] | None:
-    n = len(a)
-    m = len(b)
-    if abs(n - m) > k:
-        return None
-    inf = n + m + 1
-    # row i holds the cells j in [i - k, i + k] at index j - i + k + 1, with an
-    # inf cell on both sides so the neighbors of the band need no bounds checks
-    off = k + 1
-    width = 2 * k + 3
-    dist = [[inf] * width for _ in range(n + 1)]
-    ops = [[KEEP] * width for _ in range(n + 1)]
-    for j in range(min(m, k) + 1):
-        dist[0][j + off] = j
-        ops[0][j + off] = INSERT
-    a_ws = [text.is_whitespace(c) for c in a]
-    b_ws = [text.is_whitespace(c) for c in b]
-    for i in range(1, n + 1):
-        prev = dist[i - 1]
-        cur = dist[i]
-        cur_ops = ops[i]
-        a_char = a[i - 1]
-        a_char_ws = a_ws[i - 1]
-        if i <= k:
-            cur[off - i] = i
-            cur_ops[off - i] = DELETE
-        for j in range(max(1, i - k), min(m, i + k) + 1):
-            idx = j - i + off
-            # cell (i - 1, j) is at idx + 1 and cell (i - 1, j - 1) at idx
-            best = prev[idx + 1] + 1
-            op = DELETE
-            cost = cur[idx - 1] + 1
-            if cost < best:
-                best = cost
-                op = INSERT
-            if a_char == b[j - 1]:
-                cost = prev[idx]
-                if cost < best:
-                    best = cost
-                    op = KEEP
-            elif not a_char_ws and not b_ws[j - 1]:
-                # whitespaces can only be inserted or deleted, not replaced
-                cost = prev[idx] + 1
-                if cost < best:
-                    best = cost
-                    op = REPLACE
-            cur[idx] = best
-            cur_ops[idx] = op
-
-    if dist[n][m - n + off] > k:
-        return None
-
+# edit operations (operation, index in a, index in b) that turn a into b,
+# where whitespaces can only be inserted or deleted, not replaced
+def edit_operations(a: list[str], b: list[str]) -> list[tuple[int, int, int]]:
+    _, ops, k = edit_matrices(a, b, whitespace_insert_delete_only=True)
     edit_ops = []
-    i = n
-    j = m
+    i = len(a)
+    j = len(b)
     while i > 0 or j > 0:
-        op = ops[i][j - i + off]
+        op = ops[i][j - i + k + 1]
         if op == INSERT:
             j -= 1
         elif op == DELETE:
@@ -168,25 +156,6 @@ def banded_edit_operations(a: list[str], b: list[str], k: int) -> list[tuple[int
             edit_ops.append((op, i, j))
     edit_ops.reverse()
     return edit_ops
-
-
-# edit operations (operation, index in a, index in b) of a minimal alignment where whitespaces
-# can only be inserted or deleted; ties prefer delete over insert over keep and replace, like dtpu
-def edit_operations(a: list[str], b: list[str]) -> list[tuple[int, int, int]]:
-    # a common prefix does not change the distances or the ties in the rest of the matrix
-    prefix = 0
-    while prefix < min(len(a), len(b)) and a[prefix] == b[prefix]:
-        prefix += 1
-    a = a[prefix:]
-    b = b[prefix:]
-    if not a and not b:
-        return []
-    # the levenshtein distance is a lower bound, and two times it an upper bound,
-    # because a replacement can always be done by a deletion and an insertion
-    k = max(1, edit_distance(a, b))
-    while (edit_ops := banded_edit_operations(a, b, k)) is None:
-        k *= 2
-    return [(op, i + prefix, j + prefix) for op, i, j in edit_ops]
 
 
 # whitespace operations (KEEP, INSERT or DELETE) for every character of from_str

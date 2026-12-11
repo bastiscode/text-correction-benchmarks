@@ -9,8 +9,8 @@ F1 = tuple[float, float, float]
 # (no errors and no changes, true positives, false positives, false negatives)
 Counts = tuple[bool, int, int, int]
 
-# words like rust's split_ascii_whitespace, which unlike python does not split on \x0b
-WORD = re.compile(r"[^ \t\n\x0c\r]+")
+# words are separated by the same whitespace as in text.is_whitespace
+WORD = re.compile(f"[^{re.escape(text.WHITESPACE)}]+")
 
 # edit and whitespace operations
 KEEP = 0

@@ -121,6 +121,12 @@ def test_whitespace_operations() -> None:
         metrics.whitespace_operations("this is", "thus is")
 
 
+def test_split_words() -> None:
+    assert metrics.split_words("this is  a\ttest") == ["this", "is", "a", "test"]
+    assert metrics.split_words("a\x0bb\xa0c\u3000d") == ["a", "b", "c", "d"]
+    assert metrics.split_words(" ") == []
+
+
 def test_match_words() -> None:
     assert metrics.match_words("this is a test", "This is also a test") == ([(1, 1), (2, 3), (3, 4)], 4, 5)
     assert metrics.match_words("a b a", "a a") == ([(0, 0), (2, 1)], 3, 2)

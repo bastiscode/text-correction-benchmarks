@@ -54,11 +54,13 @@ def f1_from_counts(counts: list[Counts], sequence_averaged: bool) -> F1:
     return sum(s[0] for s in scores) / num, sum(s[1] for s in scores) / num, sum(s[2] for s in scores) / num
 
 
-# distance and operation matrices of an alignment of a and b like in dtpu, but only with
-# the cells (i, j) where j is at most k away from i; on ties delete wins over insert and
-# insert over keep and replace
+# distance and operation matrices of an alignment of a and b, only with the cells (i, j) where
+# j is at most k away from i; on ties delete wins over insert and insert over keep and replace
 def banded_edit_matrices(
-    a: list[str], b: list[str], k: int, whitespace_insert_delete_only: bool
+    a: list[str],
+    b: list[str],
+    k: int,
+    whitespace_insert_delete_only: bool
 ) -> tuple[list[list[int]], list[list[int]]]:
     n = len(a)
     m = len(b)
@@ -103,9 +105,7 @@ def banded_edit_matrices(
 # distance and operations (in rows as above) of an alignment of a and b, and the band width k;
 # every path to a cell with distance at most k stays in the band, so if the distance of a
 # and b is at most k, the band gives the same alignment as the full matrices
-def edit_matrices(
-    a: list[str], b: list[str], whitespace_insert_delete_only: bool
-) -> tuple[int, list[list[int]], int]:
+def edit_matrices(a: list[str], b: list[str], whitespace_insert_delete_only: bool) -> tuple[int, list[list[int]], int]:
     n = len(a)
     m = len(b)
     # the distance is at least the length difference

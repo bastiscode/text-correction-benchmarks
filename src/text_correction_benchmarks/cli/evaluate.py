@@ -148,9 +148,7 @@ def evaluate(
                 for label in groundtruths
                 for lab in label.split()
             ]
-            f1, _, _ = metrics.binary_f1(
-                binary_predictions, binary_labels
-            )
+            f1, _, _ = metrics.binary_f1(binary_predictions, binary_labels)
             outputs.append((metric_name, f"{f1 * 100:.2f}", f1))
 
         elif metric == "word_acc":
@@ -177,9 +175,7 @@ def evaluate(
             )
 
         elif metric == "mned":
-            mned = metrics.mean_normalized_edit_distance(
-                predictions, groundtruths
-            )
+            mned = metrics.mean_normalized_edit_distance(predictions, groundtruths)
             outputs.append((metric_name, f"{mned:.4f}", mned))
 
         elif metric in ("sec_f1_micro", "sec_f1_seq"):
@@ -329,9 +325,7 @@ def run(args: argparse.Namespace) -> None:
                 f"expected --sort to be one of {metric_names}, but got '{args.sort}'"
             sort_idx = metric_names.index(args.sort)
             larger_is_better = LARGER_IS_BETTER[metric_keys[sort_idx]]
-            evaluations = sorted(
-                evaluations, key=lambda e: e[1][sort_idx][2], reverse=larger_is_better
-            )
+            evaluations = sorted(evaluations, key=lambda e: e[1][sort_idx][2], reverse=larger_is_better)
         data = [
             [name] + [formatted_value for _, formatted_value, *_ in evaluation]
             for (name, evaluation) in evaluations
@@ -344,10 +338,7 @@ def run(args: argparse.Namespace) -> None:
                     (j, evaluation[i][2])
                     for j, (_, evaluation) in enumerate(evaluations)
                 ]
-                best_idx, _ = sorted(
-                    indices_and_scores,
-                    key=lambda e: e[1], reverse=larger_is_better
-                )[0]
+                best_idx, _ = sorted(indices_and_scores, key=lambda e: e[1], reverse=larger_is_better)[0]
                 highlight.add((best_idx, i + 1))
         else:
             highlight = None
@@ -395,10 +386,7 @@ def run(args: argparse.Namespace) -> None:
                 )
                     for j, model_name in enumerate(model_names)
                 ]
-                best_idx, _ = sorted(
-                    indices_and_scores,
-                    key=lambda e: e[1], reverse=larger_is_better
-                )[0]
+                best_idx, _ = sorted(indices_and_scores, key=lambda e: e[1], reverse=larger_is_better)[0]
                 highlight.add((best_idx, i + 1))
         else:
             highlight = None

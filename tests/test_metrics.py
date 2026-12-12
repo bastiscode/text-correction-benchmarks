@@ -5,7 +5,6 @@ import pytest
 from text_correction_benchmarks import metrics
 from text_correction_benchmarks.metrics import DELETE, INSERT, KEEP, REPLACE
 
-# the expected values of most tests are taken from the tests of dtpu, the former rust implementation
 PRED_SEQUENCES = ["this is a test", "we do no match", "Just a wrong sequence", "one last examples"]
 TARGET_SEQUENCES = ["this is a test", "we do not match", "just a wrong sequence", "one last example"]
 
@@ -75,7 +74,7 @@ def test_edit_operations() -> None:
     # whitespaces are never replaced
     assert metrics.edit_operations(list("a b"), list("axb")) == [(INSERT, 1, 1), (DELETE, 1, 2)]
     assert metrics.edit_operations(list("a b"), list("abb")) == [(DELETE, 1, 1), (INSERT, 3, 2)]
-    # ties are broken like in dtpu, delete before insert before keep and replace
+    # on ties delete wins over insert and insert over keep and replace
     assert metrics.edit_operations(list("ab"), list("ba")) == [(INSERT, 0, 0), (DELETE, 1, 2)]
     assert metrics.edit_operations(list("aa"), list("a")) == [(DELETE, 1, 1)]
     assert metrics.edit_operations(list("abab"), list("baba")) == [(INSERT, 0, 0), (DELETE, 3, 4)]

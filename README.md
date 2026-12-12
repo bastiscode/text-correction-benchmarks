@@ -20,6 +20,8 @@ After installation you will have two commands available to you:
 - `tcb.evaluate` for evaluating model predictions on benchmarks
 - `tcb.baseline` for running baselines on benchmarks
 
+To run the tests, install with `pip install ".[test]"` and run `pytest`.
+
 ### Usage
 
 This repository contains [benchmarks](benchmarks) for text correction tasks such as
@@ -155,7 +157,3 @@ Dictionaries can be found [here](dictionaries).
 Predictions of the baselines and other models from the literature 
 can be found in a subdirectory `predictions` in each benchmark,
 see e.g. [here](benchmarks/test/wsc/arXiv.OCR/predictions).
-
----
-
-This repository is backed by the [text-correction-utils](https://github.com/bastiscode/text-correction-utils) package.

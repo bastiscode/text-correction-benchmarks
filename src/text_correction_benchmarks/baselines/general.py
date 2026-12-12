@@ -2,15 +2,15 @@ import os
 from collections.abc import Iterable
 from typing import Any
 
-from text_correction_benchmarks.baselines import Baseline
-from text_utils import text
-
 from openai import OpenAI, OpenAIError, RateLimitError
+
+from text_correction_benchmarks import text
+from text_correction_benchmarks.baselines import Baseline
 
 
 class ChatGPT(Baseline):
     def __init__(self, task: str):
-        assert "OPENAI_API_KEY" in os.environ, "OPENAI_API_KEY env variable must be set"
+        assert "OPENAI_API_KEY" in os.environ, "expected the OPENAI_API_KEY environment variable to be set"
         if task == "wsc":
             self.system_prompt = "You are a helpful assistant that fixes " \
                 "whitespace errors, but not spelling errors in text. " \
@@ -33,7 +33,7 @@ class ChatGPT(Baseline):
             raise ValueError(f"unsupported task {task} for ChatGPT baseline")
         self.client = OpenAI()
 
-    def run(self, sequences: Iterable[str], **kwargs: Any) -> Iterable[str]:
+    def run(self, sequences: Iterable[str], **_: Any) -> Iterable[str]:
         for sequence in sequences:
             num_tries = 0
             while num_tries < 3:

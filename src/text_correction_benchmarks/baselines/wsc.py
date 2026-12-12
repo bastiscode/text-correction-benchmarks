@@ -5,11 +5,7 @@ from text_correction_benchmarks.baselines import Baseline
 
 
 class Dummy(Baseline):
-    def run(
-        self,
-        sequences: Iterable[str],
-        **_: Any
-    ) -> Iterable[str]:
+    def run(self, sequences: Iterable[str], **_: Any) -> Iterable[str]:
         yield from sequences
 
     @property
@@ -23,11 +19,7 @@ class Wordsegment(Baseline):
         from wordsegment import load
         load()
 
-    def run(
-        self,
-        sequences: Iterable[str],
-        **_: Any
-    ) -> Iterable[str]:
+    def run(self, sequences: Iterable[str], **_: Any) -> Iterable[str]:
         from wordsegment import segment
         for sequence in sequences:
             yield " ".join(segment("".join(sequence.split())))

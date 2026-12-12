@@ -1,9 +1,37 @@
 import argparse
 import os
 
-from text_utils import metrics as M
-from text_utils.io import load_text_file
-from text_utils.api import table
+from text_correction_benchmarks import metrics
+from text_correction_benchmarks.table import generate_table
+
+METRIC_TO_NAME = {
+    "bin_f1": "F1",
+    "seq_acc": "Sequence accuracy",
+    "word_acc": "Word accuracy",
+    "mned": "MNED",
+    "sec_f1_micro": "Micro F1",
+    "sec_f1_seq": "Sequence-averaged F1",
+    "wsc_f1_micro": "Micro F1",
+    "wsc_f1_seq": "Sequence-averaged F1",
+}
+
+LARGER_IS_BETTER = {
+    "bin_f1": True,
+    "seq_acc": True,
+    "word_acc": True,
+    "mned": False,
+    "sec_f1_micro": True,
+    "sec_f1_seq": True,
+    "wsc_f1_micro": True,
+    "wsc_f1_seq": True,
+}
+
+TASK_TO_NAME = {
+    "seds": "Sequence-level spelling error detection",
+    "sedw": "Word-level spelling error detection",
+    "sec": "Spelling error correction",
+    "wsc": "Whitespace correction",
+}
 
 
 def parse_args() -> argparse.Namespace:
@@ -23,23 +51,23 @@ def parse_args() -> argparse.Namespace:
         type=str,
         default=None,
         help="Name of the metric to evaluate. Only necessary if multiple benchmarks are specified. "
-        "On a single benchmark, all M are evaluated."
+        "On a single benchmark, all metrics are evaluated."
     )
-    prediction_group = parser.add_mutually_exclusive_group(required=False)
+    prediction_group = parser.add_mutually_exclusive_group()
     prediction_group.add_argument(
         "-f",
         "--files",
         type=str,
         default=None,
         nargs="+",
-        help="Paths to the prediction files as outputted by text correction models."
+        help="Paths to the prediction files as output by text correction models."
     )
     prediction_group.add_argument(
         "-d",
         "--dir",
         type=str,
         default=None,
-        help="Path to a directory containing prediction files as outputted by text correction models."
+        help="Path to a directory containing prediction files as output by text correction models."
     )
     parser.add_argument(
         "--sort",
@@ -51,28 +79,33 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--highlight",
         action="store_true",
-        help="Highlights the best predictions per benchmark or per metric in yellow."
+        help="Highlight the best predictions per benchmark or per metric in yellow."
     )
     parser.add_argument(
         "--disallow-subset",
         action="store_true",
-        help="Whether to allow the predictions to be a subset of the groundtruths (have fewer lines). Allowed by default."
+        help="Require the predictions to have as many lines as the groundtruths, by default they can have fewer."
     )
     return parser.parse_args()
+
+
+def load_text_file(path: str) -> list[str]:
+    with open(path, encoding="utf8") as inf:
+        return [line.strip() for line in inf]
 
 
 def evaluate(
     corrupted_file: str,
     groundtruth_file: str,
     predicted_file: str,
-    metrics: list[str],
+    metric_keys: list[str],
     lowercase_file: str | None,
     disallow_subset: bool
 ) -> list[tuple[str, str, float]]:
     groundtruths = load_text_file(groundtruth_file)
     corrupted = load_text_file(corrupted_file)
     assert len(groundtruths) == len(corrupted), \
-        f"expected the same number of lines in the groundtruth and corrupted files, " \
+        "expected the same number of lines in the groundtruth and corrupted files, " \
         f"but got {len(groundtruths)} and {len(corrupted)}"
 
     predictions = load_text_file(predicted_file)
@@ -99,9 +132,11 @@ def evaluate(
     ]
 
     outputs = []
+    # counts for the f1 scores, shared by the micro and sequence-averaged variants
+    counts = None
 
-    for metric in metrics:
-        metric_name = _METRIC_TO_NAME[metric]
+    for metric in metric_keys:
+        metric_name = METRIC_TO_NAME[metric]
         if metric == "bin_f1":
             binary_predictions = [
                 bool(int(p))
@@ -113,10 +148,8 @@ def evaluate(
                 for label in groundtruths
                 for lab in label.split()
             ]
-            f1, _, _ = M.binary_f1(
-                binary_predictions, binary_labels
-            )
-            outputs.append((metric_name, f"{100 * f1:.2f}", f1))
+            f1, _, _ = metrics.binary_f1(binary_predictions, binary_labels)
+            outputs.append((metric_name, f"{f1 * 100:.2f}", f1))
 
         elif metric == "word_acc":
             word_predictions = [
@@ -130,43 +163,35 @@ def evaluate(
                 for lab in label.split()
             ]
 
-            accuracy = M.accuracy(word_predictions, word_groundtruths)
+            accuracy = metrics.accuracy(word_predictions, word_groundtruths)
             outputs.append(
                 (metric_name, f"{accuracy * 100:.2f}", accuracy)
             )
 
         elif metric == "seq_acc":
-            accuracy = M.accuracy(predictions, groundtruths)
+            accuracy = metrics.accuracy(predictions, groundtruths)
             outputs.append(
                 (metric_name, f"{accuracy * 100:.2f}", accuracy)
             )
 
         elif metric == "mned":
-            mned = M.mean_normalized_edit_distance(
-                predictions, groundtruths
-            )
-            outputs.append((mned, f"{mned:.4f}", mned))
+            mned = metrics.mean_normalized_edit_distance(predictions, groundtruths)
+            outputs.append((metric_name, f"{mned:.4f}", mned))
 
-        elif metric == "sec_f1_micro" or metric == "sec_f1_seq":
-            (f1, _, _), _ = M.spelling_correction_f1(
-                corrupted,
-                predictions,
-                groundtruths,
-                sequence_averaged=metric == "sec_f1_seq"
-            )
+        elif metric in ("sec_f1_micro", "sec_f1_seq"):
+            if counts is None:
+                counts = metrics.spelling_correction_counts(corrupted, predictions, groundtruths)
+            f1, _, _ = metrics.f1_from_counts(counts, sequence_averaged=metric == "sec_f1_seq")
             outputs.append((metric_name, f"{f1 * 100:.2f}", f1))
 
-        elif metric == "wsc_f1_micro" or metric == "wsc_f1_seq":
-            (f1, _, _), _ = M.whitespace_correction_f1(
-                corrupted,
-                predictions,
-                groundtruths,
-                sequence_averaged=metric == "wsc_f1_seq"
-            )
+        elif metric in ("wsc_f1_micro", "wsc_f1_seq"):
+            if counts is None:
+                counts = metrics.whitespace_correction_counts(corrupted, predictions, groundtruths)
+            f1, _, _ = metrics.f1_from_counts(counts, sequence_averaged=metric == "wsc_f1_seq")
             outputs.append((metric_name, f"{f1 * 100:.2f}", f1))
 
         else:
-            raise RuntimeError(f"unknown metric {metric}")
+            raise ValueError(f"unknown metric {metric}")
 
     return outputs
 
@@ -185,36 +210,6 @@ def parse_benchmark(benchmark: str) -> tuple[str, str, str] | None:
     return benchmark, task, benchmark_name
 
 
-_METRIC_TO_NAME = {
-    "bin_f1": "F1",
-    "seq_acc": "Sequence accuracy",
-    "word_acc": "Word accuracy",
-    "mned": "MNED",
-    "sec_f1_micro": "Micro F1",
-    "sec_f1_seq": "Sequence-averaged F1",
-    "wsc_f1_micro": "Micro F1",
-    "wsc_f1_seq": "Sequence-averaged F1",
-}
-
-_LARGER_IS_BETTER = {
-    "bin_f1": True,
-    "seq_acc": True,
-    "word_acc": True,
-    "mned": False,
-    "sec_f1_micro": True,
-    "sec_f1_seq": True,
-    "wsc_f1_micro": True,
-    "wsc_f1_seq": True,
-}
-
-_TASK_TO_NAME = {
-    "seds": "Sequence-level spelling error detection",
-    "sedw": "Word-level spelling error detection",
-    "sec": "Spelling error correction",
-    "wsc": "Whitespace correction",
-}
-
-
 def metrics_from_task(task: str) -> list[str]:
     if task == "seds":
         return ["bin_f1", "seq_acc"]
@@ -225,7 +220,7 @@ def metrics_from_task(task: str) -> list[str]:
     elif task == "wsc":
         return ["wsc_f1_micro", "wsc_f1_seq", "seq_acc"]
     else:
-        raise RuntimeError(f"unknown task {task}")
+        raise ValueError(f"unknown task {task}")
 
 
 def list_dir(path: str) -> list[str]:
@@ -248,9 +243,9 @@ def run(args: argparse.Namespace) -> None:
 
     elif len(benchmarks) == 1:
         benchmark, task, benchmark_name = benchmarks[0]
-        metrics = metrics_from_task(task)
-        task_name = _TASK_TO_NAME[task]
-        metric_names = [_METRIC_TO_NAME[metric] for metric in metrics]
+        metric_keys = metrics_from_task(task)
+        task_name = TASK_TO_NAME[task]
+        metric_names = [METRIC_TO_NAME[metric] for metric in metric_keys]
 
         if args.files is not None:
             predictions = args.files
@@ -262,31 +257,31 @@ def run(args: argparse.Namespace) -> None:
         else:
             prediction_dir = os.path.join(benchmark, "predictions")
             assert os.path.exists(prediction_dir) and os.path.isdir(prediction_dir), \
-                f"expecting a subdirectory 'predictions' in {benchmark} if neither --files/-f nor --dir/-d is specified"
+                f"expected a subdirectory 'predictions' in {benchmark} if neither --files/-f nor --dir/-d is specified"
             predictions = list_dir(prediction_dir)
 
         benchmark_predictions = [predictions]
 
     else:
         assert all(task == benchmarks[0][1] for _, task, _ in benchmarks), \
-            "all benchmarks must be for the same task if multiple benchmarks are specified"
+            "expected all benchmarks to be for the same task if multiple benchmarks are specified"
         _, task, _ = benchmarks[0]
-        metrics = metrics_from_task(task)
-        task_name = _TASK_TO_NAME[task]
+        metric_keys = metrics_from_task(task)
+        task_name = TASK_TO_NAME[task]
         assert args.metric is not None, \
-            "need to specify --metric/-m if multiple benchmarks are specified"
-        metric_names = [_METRIC_TO_NAME[metric] for metric in metrics]
+            "expected --metric/-m if multiple benchmarks are specified"
+        metric_names = [METRIC_TO_NAME[metric] for metric in metric_keys]
         assert args.metric in metric_names, \
-            f"metric {args.metric} not available for task {task_name}, must be one of {metric_names}"
+            f"expected --metric/-m to be one of {metric_names} for task {task_name}, but got '{args.metric}'"
         metric_idx = metric_names.index(args.metric)
-        metrics = [metrics[metric_idx]]
+        metric_keys = [metric_keys[metric_idx]]
         metric_names = [args.metric]
 
         benchmark_predictions = []
         for benchmark, *_ in benchmarks:
             prediction_dir = os.path.join(benchmark, "predictions")
             assert os.path.exists(prediction_dir) and os.path.isdir(prediction_dir), \
-                f"expecting a subdirectory 'predictions' in each benchmark directory when " \
+                "expected a subdirectory 'predictions' in each benchmark directory when " \
                 f"evaluating on multiple benchmarks, but got none in {benchmark}"
             predictions = list_dir(prediction_dir)
             benchmark_predictions.append(predictions)
@@ -306,7 +301,7 @@ def run(args: argparse.Namespace) -> None:
                     corrupted_file=in_file,
                     groundtruth_file=gt_file,
                     predicted_file=pred_file,
-                    metrics=metrics,
+                    metric_keys=metric_keys,
                     # lowercase only respected for sec benchmarks
                     lowercase_file=lc_file if os.path.exists(
                         lc_file
@@ -322,18 +317,15 @@ def run(args: argparse.Namespace) -> None:
             f"encountered exception during evaluation: '{e}'.\n"
         )
 
-    # generate nicely formatted output table for evaluations
     if len(benchmark_evaluations) == 1:
         evaluations = benchmark_evaluations[0]
         _, _, benchmark_name = benchmarks[0]
         if args.sort is not None:
             assert args.sort in metric_names, \
-                f"sort must be a metric name in {metric_names}, but got '{args.sort}'"
+                f"expected --sort to be one of {metric_names}, but got '{args.sort}'"
             sort_idx = metric_names.index(args.sort)
-            larger_is_better = _LARGER_IS_BETTER[metrics[sort_idx]]
-            evaluations = sorted(
-                evaluations, key=lambda e: e[1][sort_idx][2], reverse=larger_is_better
-            )
+            larger_is_better = LARGER_IS_BETTER[metric_keys[sort_idx]]
+            evaluations = sorted(evaluations, key=lambda e: e[1][sort_idx][2], reverse=larger_is_better)
         data = [
             [name] + [formatted_value for _, formatted_value, *_ in evaluation]
             for (name, evaluation) in evaluations
@@ -341,34 +333,29 @@ def run(args: argparse.Namespace) -> None:
         if args.highlight:
             highlight = set()
             for i in range(len(metric_names)):
-                larger_is_better = _LARGER_IS_BETTER[metrics[i]]
+                larger_is_better = LARGER_IS_BETTER[metric_keys[i]]
                 indices_and_scores = [
                     (j, evaluation[i][2])
                     for j, (_, evaluation) in enumerate(evaluations)
                 ]
-                best_idx, _ = sorted(
-                    indices_and_scores,
-                    key=lambda e: e[1], reverse=larger_is_better
-                )[0]
+                best_idx, _ = sorted(indices_and_scores, key=lambda e: e[1], reverse=larger_is_better)[0]
                 highlight.add((best_idx, i + 1))
         else:
             highlight = None
 
-        output_table = table.generate_table(
+        output_table = generate_table(
             headers=[
                 [task_name] + [""] * len(metric_names),
                 [benchmark_name] + metric_names
             ],
             data=data,
             highlight=highlight,
-            highlight_type="terminal",
-            highlight_color="yellow",
             alignments=["left"] + ["right"] * len(metric_names)
         )
 
     else:
         assert len(metric_names) == 1
-        larger_is_better = _LARGER_IS_BETTER[metrics[0]]
+        larger_is_better = LARGER_IS_BETTER[metric_keys[0]]
         model_names = set()
         data_dict = {}
         for (*_, benchmark_name), evaluations in zip(benchmarks, benchmark_evaluations):
@@ -399,15 +386,12 @@ def run(args: argparse.Namespace) -> None:
                 )
                     for j, model_name in enumerate(model_names)
                 ]
-                best_idx, _ = sorted(
-                    indices_and_scores,
-                    key=lambda e: e[1], reverse=larger_is_better
-                )[0]
+                best_idx, _ = sorted(indices_and_scores, key=lambda e: e[1], reverse=larger_is_better)[0]
                 highlight.add((best_idx, i + 1))
         else:
             highlight = None
 
-        output_table = table.generate_table(
+        output_table = generate_table(
             headers=[
                 [task_name] + [""] * len(benchmarks),
                 metric_names + [
@@ -417,15 +401,13 @@ def run(args: argparse.Namespace) -> None:
             ],
             data=data,
             highlight=highlight,
-            highlight_type="terminal",
-            highlight_color="yellow",
             alignments=["left"] + ["right"] * len(benchmark_evaluations)
         )
 
     print(output_table)
 
 
-def main():
+def main() -> None:
     run(parse_args())
 
 
